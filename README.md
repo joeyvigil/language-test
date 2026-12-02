@@ -6,7 +6,7 @@ The same REST API implemented in four stacks, each tuned the way an expert would
 |---|---|---|
 | `fastapi` | Python 3.15, FastAPI 0.165, uvicorn 0.55, asyncpg 0.32 | 1 process per core, uvloop, httptools, typed responses (Pydantic serializes straight to bytes), access log off |
 | `fastify` | Node 26 LTS, Fastify 5.12, postgres.js 4.2 | `node:cluster` 1 worker per core, response schemas (fast-json-stringify), logger off |
-| `axum` | Rust 1.x stable, Axum 0.8.9, Tokio 1.54, sqlx 0.9 | fat LTO, `codegen-units=1`, `panic=abort`, mimalloc |
+| `axum` | Rust 1.x stable, Axum 0.8.9, Tokio 1.54, tokio-postgres 0.7 + deadpool | cached prepared statements, fat LTO, `codegen-units=1`, `panic=abort`, mimalloc |
 | `spring` | Java 25 LTS, Spring Boot 4.2 (MVC), JdbcTemplate, HikariCP | virtual threads, fixed heap, ParallelGC, `ActiveProcessorCount=2`, JMX off |
 
 ## API contract (identical across services)
