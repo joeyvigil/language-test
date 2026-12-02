@@ -1,0 +1,13 @@
+{
+  "name": "bench-fastify",
+  "private": true,
+  "type": "module",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "dependencies": {
+    "fastify": "5.2.1",
+    "postgres": "3.4.5"
+  }
+}

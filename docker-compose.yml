@@ -1,0 +1,70 @@
+# Core layout for a 4-core single machine:
+#   cores 0-1 : the service under test (only one runs at a time)
+#   core  2   : Postgres
+#   core  3   : load generator (oha, run on the host via taskset)
+#
+# Every service gets identical limits: 2 CPUs, 1 GiB RAM, a 16-connection DB pool in total.
+
+x-service: &service
+  cpuset: "0,1"
+  mem_limit: 1g
+  environment: &env
+    DATABASE_URL: postgres://bench:bench@postgres:5432/bench
+    DB_HOST: postgres
+    DB_PORT: "5432"
+    DB_USER: bench
+    DB_PASSWORD: bench
+    DB_NAME: bench
+    WORKERS: "2"          # processes, for runtimes that need one per core (Python, Node)
+    POOL_SIZE: "16"       # total DB connections across all workers
+  ports:
+    - "127.0.0.1:${BENCH_PORT:-18080}:8080"
+  depends_on:
+    postgres:
+      condition: service_healthy
+
+services:
+  postgres:
+    image: postgres:17
+    cpuset: "2"
+    mem_limit: 2g
+    shm_size: 512m
+    environment:
+      POSTGRES_USER: bench
+      POSTGRES_PASSWORD: bench
+      POSTGRES_DB: bench
+    command: >
+      postgres
+      -c max_connections=100
+      -c shared_buffers=256MB
+      -c synchronous_commit=off
+      -c fsync=off
+      -c full_page_writes=off
+      -c log_min_messages=warning
+    volumes:
+      - ./db/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U bench -d bench"]
+      interval: 2s
+      timeout: 2s
+      retries: 30
+
+  fastapi:
+    <<: *service
+    build: ./services/fastapi
+    profiles: ["fastapi"]
+
+  fastify:
+    <<: *service
+    build: ./services/fastify
+    profiles: ["fastify"]
+
+  axum:
+    <<: *service
+    build: ./services/axum
+    profiles: ["axum"]
+
+  spring:
+    <<: *service
+    build: ./services/spring
+    profiles: ["spring"]
