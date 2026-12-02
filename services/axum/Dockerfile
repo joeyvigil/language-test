@@ -1,4 +1,4 @@
-FROM rust:1-slim-bookworm AS build
+FROM rust:1-slim-trixie AS build
 WORKDIR /app
 
 # Cache dependency builds separately from source changes.
@@ -8,7 +8,7 @@ RUN mkdir src && echo "fn main() {}" > src/main.rs && cargo build --release && r
 COPY src ./src
 RUN touch src/main.rs && cargo build --release
 
-FROM debian:bookworm-slim
+FROM debian:trixie-slim
 COPY --from=build /app/target/release/bench-axum /usr/local/bin/bench-axum
 EXPOSE 8080
 CMD ["bench-axum"]

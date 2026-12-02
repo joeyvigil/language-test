@@ -5,7 +5,6 @@ use axum::{
     routing::{get, post},
     Json, Router,
 };
-use rand::Rng;
 use serde::{Deserialize, Serialize};
 use sqlx::{postgres::PgPoolOptions, PgPool};
 
@@ -58,7 +57,7 @@ struct ComputeResult {
 }
 
 fn rand_id() -> i32 {
-    rand::thread_rng().gen_range(1..=10000)
+    rand::random_range(1..=10000)
 }
 
 async fn plaintext() -> impl IntoResponse {

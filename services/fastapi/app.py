@@ -4,8 +4,8 @@ from contextlib import asynccontextmanager
 
 import asyncpg
 from fastapi import FastAPI, Query
-from fastapi.responses import ORJSONResponse, PlainTextResponse
-from pydantic import BaseModel
+from fastapi.responses import PlainTextResponse
+from pydantic import BaseModel, Field
 
 WORKERS = int(os.environ.get("WORKERS", "1"))
 POOL_PER_WORKER = max(1, int(os.environ.get("POOL_SIZE", "16")) // WORKERS)
@@ -28,13 +28,34 @@ async def lifespan(_app: FastAPI):
     await pool.close()
 
 
-app = FastAPI(
-    lifespan=lifespan,
-    default_response_class=ORJSONResponse,
-    docs_url=None,
-    redoc_url=None,
-    openapi_url=None,
-)
+# No docs/OpenAPI routes. Endpoints declare return types, so FastAPI serializes
+# responses straight to JSON bytes via Pydantic's Rust core (its recommended fast path).
+app = FastAPI(lifespan=lifespan, docs_url=None, redoc_url=None, openapi_url=None)
+
+
+class Message(BaseModel):
+    message: str
+
+
+class World(BaseModel):
+    id: int
+    random_number: int = Field(serialization_alias="randomNumber")
+
+
+class NewItem(BaseModel):
+    name: str
+    value: int
+
+
+class Item(BaseModel):
+    id: int
+    name: str
+    value: int
+
+
+class ComputeResult(BaseModel):
+    n: int
+    result: int
 
 
 def rand_id() -> int:
@@ -47,39 +68,34 @@ async def plaintext() -> PlainTextResponse:
 
 
 @app.get("/json")
-async def json_endpoint() -> ORJSONResponse:
-    return ORJSONResponse({"message": "Hello, World!"})
+async def json_endpoint() -> Message:
+    return Message(message="Hello, World!")
 
 
-@app.get("/db")
-async def single_query() -> ORJSONResponse:
+@app.get("/db", response_model_by_alias=True)
+async def single_query() -> World:
     async with pool.acquire() as conn:
         row = await conn.fetchrow(SELECT_WORLD, rand_id())
-    return ORJSONResponse({"id": row[0], "randomNumber": row[1]})
+    return World(id=row[0], random_number=row[1])
 
 
-@app.get("/queries")
-async def multiple_queries(count: int = Query(1)) -> ORJSONResponse:
+@app.get("/queries", response_model_by_alias=True)
+async def multiple_queries(count: int = Query(1)) -> list[World]:
     count = min(max(count, 1), 500)
     async with pool.acquire() as conn:
         stmt = await conn.prepare(SELECT_WORLD)
         result = []
         for _ in range(count):
             row = await stmt.fetchrow(rand_id())
-            result.append({"id": row[0], "randomNumber": row[1]})
-    return ORJSONResponse(result)
-
-
-class NewItem(BaseModel):
-    name: str
-    value: int
+            result.append(World(id=row[0], random_number=row[1]))
+    return result
 
 
 @app.post("/items", status_code=201)
-async def create_item(item: NewItem) -> ORJSONResponse:
+async def create_item(item: NewItem) -> Item:
     async with pool.acquire() as conn:
         row = await conn.fetchrow(INSERT_ITEM, item.name, item.value)
-    return ORJSONResponse({"id": row[0], "name": row[1], "value": row[2]}, status_code=201)
+    return Item(id=row[0], name=row[1], value=row[2])
 
 
 def fib(n: int) -> int:
@@ -87,8 +103,8 @@ def fib(n: int) -> int:
 
 
 @app.get("/compute")
-async def compute(n: int = Query(25)) -> ORJSONResponse:
+async def compute(n: int = Query(25)) -> ComputeResult:
     # Deliberately pure-language CPU work (no native libs).
     # Plain `def` endpoints would run in a threadpool, which the GIL makes no faster.
     n = min(max(n, 1), 30)
-    return ORJSONResponse({"n": n, "result": fib(n)})
+    return ComputeResult(n=n, result=fib(n))
