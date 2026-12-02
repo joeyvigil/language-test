@@ -8,6 +8,6 @@
   },
   "dependencies": {
     "fastify": "5.2.1",
-    "postgres": "3.4.5"
+    "postgres": "4.2.0"
   }
 }
