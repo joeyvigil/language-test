@@ -24,9 +24,30 @@ The same REST API implemented in four stacks, each tuned the way an expert would
 
 - **One service runs at a time**, against a freshly initialized Postgres 19.
 - **CPU pinning** (4-core host): service on cores 0–1, Postgres on core 2, oha on core 3.
-- **Same budgets**: 2 CPUs, 1 GiB RAM, 16 DB connections in total (split across workers for Python and Node).
+- **Same budgets**: 2 CPUs and 1 GiB RAM each. DB pool size is tuned per stack (see the tuning log below).
 - **Warmup before every measurement.** This matters most for the JVM's JIT.
 - Postgres runs with `fsync=off` / `synchronous_commit=off`, so writes measure the framework, not the disk.
+
+## Tuning log
+
+Each stack got the same treatment: one A/B round of production-realistic changes, keeping only clear wins. A/B runs used the same pinning, 15s measurements, and a 30s warmup for the JVM.
+
+| Stack | Change | Result | Kept? |
+|---|---|---|---|
+| Fastify | postgres.js 3.4.5 → 4.2.0 | 3.4.5 slowed down under load (`/queries` 620 → 230 req/s within a minute) | ✅ |
+| Fastify | DB pool 16 → 4 | `/db` +17%, `/queries` +31%, `/items` +21% (postgres.js pipelines onto fewer connections) | ✅ |
+| Fastify | DB pool 4 → 2 | about +6% more, but one connection per process isn't production-realistic | ❌ |
+| Fastify | `--max-semi-space-size` 32/64, 3 workers | no gain | ❌ |
+| FastAPI | `ORJSONResponse` → typed Pydantic responses | FastAPI's recommended path; orjson is deprecated there | ✅ |
+| FastAPI | uvloop 0.23 → 0.21 (Python 3.15 → 3.13) | `/plaintext` +22–28% | ✅ |
+| FastAPI | DB pool 16 → 32 | `/db` and `/items` about +8% | ✅ |
+| FastAPI | Granian server; plain asyncio loop | no gain or slower | ❌ |
+| Axum | sqlx → tokio-postgres + deadpool | `/db` +60%, `/items` +59% | ✅ |
+| Axum | DB pool 16 → 8 | about +8–10% | ✅ |
+| Axum | `target-cpu=native` | no gain, and less portable | ❌ |
+| Spring | DB pool 8/32/64 vs 16 | no consistent winner | ❌ |
+| Spring | G1, Generational ZGC vs ParallelGC | ParallelGC best | ❌ |
+| Spring | Jetty vs Tomcat | mixed throughput, about 1.7× worse p99 | ❌ |
 
 ## Running
 

@@ -3,7 +3,8 @@
 #   core  2   : Postgres
 #   core  3   : load generator (oha, run on the host via taskset)
 #
-# Every service gets identical limits: 2 CPUs, 1 GiB RAM, a 16-connection DB pool in total.
+# Every service gets identical limits: 2 CPUs, 1 GiB RAM. DB pool size (total across workers)
+# is tuned per stack; see the tuning log in README.md.
 
 x-service: &service
   cpuset: "0,1"
@@ -16,7 +17,7 @@ x-service: &service
     DB_PASSWORD: bench
     DB_NAME: bench
     WORKERS: "2"          # processes, for runtimes that need one per core (Python, Node)
-    POOL_SIZE: "16"       # total DB connections across all workers
+    POOL_SIZE: "16"       # total DB connections across all workers (overridden per service)
   ports:
     - "127.0.0.1:${BENCH_PORT:-18080}:8080"
   depends_on:
@@ -53,18 +54,30 @@ services:
     <<: *service
     build: ./services/fastapi
     profiles: ["fastapi"]
+    environment:
+      <<: *env
+      POOL_SIZE: "32"
 
   fastify:
     <<: *service
     build: ./services/fastify
     profiles: ["fastify"]
+    environment:
+      <<: *env
+      POOL_SIZE: "4"
 
   axum:
     <<: *service
     build: ./services/axum
     profiles: ["axum"]
+    environment:
+      <<: *env
+      POOL_SIZE: "8"
 
   spring:
     <<: *service
     build: ./services/spring
     profiles: ["spring"]
+    environment:
+      <<: *env
+      POOL_SIZE: "16"
