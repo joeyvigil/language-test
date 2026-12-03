@@ -14,7 +14,7 @@ set -euo pipefail
 
 cd "$(dirname "$0")/.."
 
-ALL_SERVICES=(fastapi fastify axum spring)
+ALL_SERVICES=(fastapi fastify axum spring go aspnet bun)
 if [[ $# -gt 0 ]]; then SERVICES=("$@"); else SERVICES=("${ALL_SERVICES[@]}"); fi
 
 DURATION=${DURATION:-20s}
