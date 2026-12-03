@@ -2,7 +2,7 @@
 
 The same REST API implemented in four stacks, each tuned the way an expert would ship it, then benchmarked under identical constraints.
 
-**Results:** open [`docs/index.html`](docs/index.html) for the charted report. Raw data from the final two passes is in [`results/final/`](results/final/).
+**Results:** see the charted report at https://joeyvigil.github.io/language-test/ (source: [`docs/index.html`](docs/index.html)). Raw data from the final two passes is in [`results/final/`](results/final/).
 
 | Service | Stack | Key optimizations |
 |---|---|---|
