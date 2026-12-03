@@ -19,6 +19,9 @@
   --s-fastify: #f47230;
   --s-axum: #00b894;
   --s-spring: #f2a600;
+  --s-go: #ee7fac;
+  --s-aspnet: #008a17;
+  --s-bun: #6a4ce2;
   --f-display: "Space Grotesk", "Segoe UI", system-ui, sans-serif;
   --f-body: Inter, system-ui, -apple-system, "Segoe UI", sans-serif;
   --f-mono: "JetBrains Mono", ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
@@ -28,6 +31,7 @@
     --bg: #0d0f12; --surface: #16191e; --ink: #eceef1; --ink-2: #9aa1ab;
     --rule: #2a2e35; --axis: #474c55; --chip: #22262d;
     --s-fastapi: #338ced; --s-fastify: #e76624; --s-axum: #00a888; --s-spring: #d28e05;
+    --s-go: #e24d8b; --s-aspnet: #0aac23; --s-bun: #9887ef;
     color-scheme: dark;
   }
 }
@@ -35,6 +39,7 @@
   --bg: #0d0f12; --surface: #16191e; --ink: #eceef1; --ink-2: #9aa1ab;
   --rule: #2a2e35; --axis: #474c55; --chip: #22262d;
   --s-fastapi: #338ced; --s-fastify: #e76624; --s-axum: #00a888; --s-spring: #d28e05;
+    --s-go: #e24d8b; --s-aspnet: #0aac23; --s-bun: #9887ef;
   color-scheme: dark;
 }
 
@@ -213,8 +218,6 @@ tbody tr:last-child td { border-bottom: 0; }
 thead th { font: 500 0.7rem/1.2 var(--f-mono); text-transform: uppercase; letter-spacing: 0.06em; color: var(--ink-2); background: var(--surface); white-space: nowrap; }
 td.num, th.num { text-align: right; font-family: var(--f-mono); font-size: 0.8rem; font-variant-numeric: tabular-nums; white-space: nowrap; }
 td.best { font-weight: 600; }
-.results th.group { text-align: center; border-left: 1px solid var(--rule); }
-.results td.first, .results th.first { border-left: 1px solid var(--rule); }
 .pill { display: inline-block; font: 500 0.7rem/1 var(--f-mono); padding: 4px 7px; border-radius: 999px; white-space: nowrap; }
 .pill.kept { background: color-mix(in srgb, var(--s-axum) 18%, transparent); }
 .pill.dropped { background: var(--chip); color: var(--ink-2); }
@@ -246,7 +249,7 @@ footer { border-top: 1px solid var(--rule); padding-top: 18px; font-size: 0.84re
     <div class="intro">
       <span class="eyebrow">Benchmark report · <span id="run-date">December 2026</span></span>
       <h1>REST Stack Benchmark</h1>
-      <p class="lede">The same six-endpoint API in four stacks, each tuned the way an expert would ship it, then load-tested under identical CPU, memory and database limits.</p>
+      <p class="lede">The same six-endpoint API in seven stacks, each tuned the way an expert would ship it, then load-tested under identical CPU, memory and database limits.</p>
       <div class="stacks" id="stack-keys"></div>
     </div>
     <aside class="rig" aria-label="How the test machine's CPU was divided">
@@ -325,10 +328,15 @@ footer { border-top: 1px solid var(--rule); padding-top: 18px; font-size: 0.84re
     <div class="section-head">
       <span class="eyebrow">Table view</span>
       <h2 id="table-h">All results</h2>
-      <p class="muted">Requests per second and p99 latency. Bold marks the best value in each row. Spread is the difference between the two passes.</p>
+      <p class="muted">Bold marks the best value in each row. The gap between the two passes for each number is in the chart tooltips.</p>
     </div>
+    <h3>Requests per second, memory and startup</h3>
     <div class="table-wrap">
       <table class="results" id="results-table"></table>
+    </div>
+    <h3>p99 latency (ms)</h3>
+    <div class="table-wrap">
+      <table class="results" id="latency-table"></table>
     </div>
   </section>
 
@@ -356,6 +364,12 @@ footer { border-top: 1px solid var(--rule); padding-top: 18px; font-size: 0.84re
           <tr><td>Spring</td><td>DB pool 8 / 32 / 64 vs 16</td><td>No consistent winner</td><td><span class="pill dropped">dropped</span></td></tr>
           <tr><td>Spring</td><td>G1 and Generational ZGC vs ParallelGC</td><td>ParallelGC was fastest</td><td><span class="pill dropped">dropped</span></td></tr>
           <tr><td>Spring</td><td>Jetty vs Tomcat</td><td>Mixed throughput, about 1.7× worse p99</td><td><span class="pill dropped">dropped</span></td></tr>
+          <tr><td>Go</td><td>DB pool 16 → 8</td><td><code>/queries</code> +10%, <code>/items</code> +7%</td><td><span class="pill kept">kept</span></td></tr>
+          <tr><td>Go</td><td><code>GOGC</code> 200 / 400</td><td>+2–5%, within noise, and more memory</td><td><span class="pill dropped">dropped</span></td></tr>
+          <tr><td>ASP.NET</td><td>DB pool 16 → 8</td><td><code>/queries</code> +7%, the rest tied</td><td><span class="pill kept">kept</span></td></tr>
+          <tr><td>ASP.NET</td><td>Workstation GC vs server GC</td><td>Mixed: <code>/db</code> −6%</td><td><span class="pill dropped">dropped</span></td></tr>
+          <tr><td>Bun</td><td>DB pool 16 → 4</td><td><code>/db</code> +12%, <code>/queries</code> +18%, <code>/items</code> +12%</td><td><span class="pill kept">kept</span></td></tr>
+          <tr><td>Bun</td><td>3 workers vs 2</td><td>Inconsistent, worse p99</td><td><span class="pill dropped">dropped</span></td></tr>
         </tbody>
       </table>
     </div>
@@ -394,6 +408,9 @@ footer { border-top: 1px solid var(--rule); padding-top: 18px; font-size: 0.84re
           <tr><td><span class="key"><i style="background:var(--s-fastify)"></i>Fastify</span></td><td>Node 26 LTS · Fastify 5.12 · postgres.js 4.2</td><td>2 cluster workers, response schemas, pool 4</td></tr>
           <tr><td><span class="key"><i style="background:var(--s-axum)"></i>Axum</span></td><td>Rust stable · Axum 0.8.9 · Tokio 1.54 · tokio-postgres 0.7</td><td>Fat LTO, mimalloc, cached prepared statements, pool 8</td></tr>
           <tr><td><span class="key"><i style="background:var(--s-spring)"></i>Spring</span></td><td>Java 25 · Spring Boot 4.2 (MVC, Tomcat) · HikariCP</td><td>Virtual threads, ParallelGC, 512 MiB fixed heap, pool 16</td></tr>
+          <tr><td><span class="key"><i style="background:var(--s-go)"></i>Go</span></td><td>Go 1.27 · net/http · pgx 5.13</td><td>Standard library only, static binary, pool 8</td></tr>
+          <tr><td><span class="key"><i style="background:var(--s-aspnet)"></i>ASP.NET</span></td><td>.NET 10 LTS · ASP.NET Core Minimal APIs · Npgsql 11</td><td>Slim builder, source-generated JSON, auto-prepared statements, server GC, pool 8</td></tr>
+          <tr><td><span class="key"><i style="background:var(--s-bun)"></i>Bun</span></td><td>Bun 1.4 · Elysia 1.4 · Bun's built-in Postgres client</td><td>2 processes via SO_REUSEPORT, pool 4</td></tr>
         </tbody>
       </table>
     </div>
@@ -694,6 +711,9 @@ footer { border-top: 1px solid var(--rule); padding-top: 18px; font-size: 0.84re
     { id: 'fastify', name: 'Fastify', lang: 'Node.js' },
     { id: 'axum',    name: 'Axum',    lang: 'Rust' },
     { id: 'spring',  name: 'Spring',  lang: 'Java' },
+    { id: 'go',      name: 'Go',      lang: 'Go' },
+    { id: 'aspnet',  name: 'ASP.NET', lang: 'C#' },
+    { id: 'bun',     name: 'Bun',     lang: 'TypeScript' },
   ];
   const ENDPOINTS = [
     { id: 'plaintext', route: 'GET /plaintext', desc: 'Raw HTTP overhead' },
@@ -870,40 +890,35 @@ footer { border-top: 1px solid var(--rule); padding-top: 18px; font-size: 0.84re
       tipRows: () => [] }),
   );
 
-  // Results table
-  const table = document.getElementById('results-table');
-  const thead = el('thead');
-  const h1 = el('tr'); h1.append(el('th', null, ''));
-  for (const s of STACKS) { const th = el('th', 'group', s.name); th.colSpan = 3; h1.append(th); }
-  const h2 = el('tr'); h2.append(el('th', null, 'Endpoint'));
-  for (const s of STACKS) { h2.append(el('th', 'num first', 'req/s'), el('th', 'num', 'p99 ms'), el('th', 'num', 'spread')); }
-  thead.append(h1, h2);
-  const tbody = el('tbody');
-  for (const e of ENDPOINTS) {
-    const tr = el('tr');
-    const c = el('td'); c.append(el('code', null, e.route)); tr.append(c);
-    const rps = STACKS.map(s => ep(s.id, e.id).rps), p99 = STACKS.map(s => ep(s.id, e.id).p99);
-    STACKS.forEach((s, i) => {
-      const d = ep(s.id, e.id);
-      tr.append(
-        el('td', 'num first' + (d.rps === Math.max(...rps) ? ' best' : ''), fmt(d.rps)),
-        el('td', 'num' + (d.p99 === Math.min(...p99) ? ' best' : ''), fmtMs(d.p99)),
-        el('td', 'num', fmt(d.spread, 1) + '%'),
-      );
-    });
-    tbody.append(tr);
+  // Results tables: rows are endpoints, columns are stacks
+  function buildTable(tableId, metric, best, format, footprint) {
+    const table = document.getElementById(tableId);
+    const thead = el('thead'), hr = el('tr');
+    hr.append(el('th', null, 'Endpoint'));
+    for (const s of STACKS) hr.append(el('th', 'num', s.name));
+    thead.append(hr);
+    const tbody = el('tbody');
+    for (const e of ENDPOINTS) {
+      const tr = el('tr');
+      const c = el('td'); c.append(el('code', null, e.route)); tr.append(c);
+      const vals = STACKS.map(s => ep(s.id, e.id)[metric]);
+      const top = best(vals);
+      vals.forEach(v => tr.append(el('td', 'num' + (v === top ? ' best' : ''), format(v))));
+      tbody.append(tr);
+    }
+    if (footprint) {
+      for (const [label, key, unit, digits] of [['Idle memory', 'idle_mem', 'MiB', 0], ['Peak memory', 'peak_mem', 'MiB', 0], ['Startup', 'startup', 's', 1]]) {
+        const tr = el('tr');
+        tr.append(el('td', null, label));
+        const vals = STACKS.map(s => S[s.id][key]);
+        const top = Math.min(...vals);
+        vals.forEach(v => tr.append(el('td', 'num' + (v === top ? ' best' : ''), `${fmt(v, digits)} ${unit}`)));
+        tbody.append(tr);
+      }
+    }
+    table.append(thead, tbody);
   }
-  for (const [label, key, unit, digits] of [['Idle memory', 'idle_mem', 'MiB', 0], ['Peak memory', 'peak_mem', 'MiB', 0], ['Startup', 'startup', 's', 1]]) {
-    const tr = el('tr');
-    tr.append(el('td', null, label));
-    const vals = STACKS.map(s => S[s.id][key]);
-    STACKS.forEach((s, i) => {
-      const td = el('td', 'num first' + (vals[i] === Math.min(...vals) ? ' best' : ''), `${fmt(vals[i], digits)} ${unit}`);
-      td.colSpan = 3;
-      tr.append(td);
-    });
-    tbody.append(tr);
-  }
-  table.append(thead, tbody);
+  buildTable('results-table', 'rps', v => Math.max(...v), v => fmt(v), true);
+  buildTable('latency-table', 'p99', v => Math.min(...v), fmtMs, false);
 })();
 </script>

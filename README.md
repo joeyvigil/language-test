@@ -1,6 +1,6 @@
 # language-test
 
-The same REST API implemented in four stacks, each tuned the way an expert would ship it, then benchmarked under identical constraints.
+The same REST API implemented in seven stacks, each tuned the way an expert would ship it, then benchmarked under identical constraints.
 
 **Results:** see the charted report at https://joeyvigil.github.io/language-test/ (source: [`docs/index.html`](docs/index.html)). Raw data from the final two passes is in [`results/final/`](results/final/).
 
@@ -10,6 +10,9 @@ The same REST API implemented in four stacks, each tuned the way an expert would
 | `fastify` | Node 26 LTS, Fastify 5.12, postgres.js 4.2 | `node:cluster` 1 worker per core, response schemas (fast-json-stringify), logger off |
 | `axum` | Rust 1.x stable, Axum 0.8.9, Tokio 1.54, tokio-postgres 0.7 + deadpool | cached prepared statements, fat LTO, `codegen-units=1`, `panic=abort`, mimalloc |
 | `spring` | Java 25 LTS, Spring Boot 4.2 (MVC), JdbcTemplate, HikariCP | virtual threads, fixed heap, ParallelGC, `ActiveProcessorCount=2`, JMX off |
+| `go` | Go 1.27, `net/http` (standard library), pgx 5.13 | static binary, prepared-statement cache, pool 8 |
+| `aspnet` | .NET 10 LTS, ASP.NET Core Minimal APIs, Npgsql 11 | slim builder, source-generated JSON, auto-prepared statements, server GC, pool 8 |
+| `bun` | Bun 1.4, Elysia 1.4, Bun's built-in Postgres client (`Bun.sql`) | 1 process per core via `SO_REUSEPORT`, pool 4 |
 
 ## API contract (identical across services)
 
@@ -50,6 +53,12 @@ Each stack got the same treatment: one A/B round of production-realistic changes
 | Spring | DB pool 8/32/64 vs 16 | no consistent winner | ❌ |
 | Spring | G1, Generational ZGC vs ParallelGC | ParallelGC best | ❌ |
 | Spring | Jetty vs Tomcat | mixed throughput, about 1.7× worse p99 | ❌ |
+| Go | DB pool 16 → 8 | `/queries` +10%, `/items` +7% | ✅ |
+| Go | `GOGC` 200 / 400 | +2–5%, within noise, and more memory | ❌ |
+| ASP.NET | DB pool 16 → 8 | `/queries` +7%, the rest tied | ✅ |
+| ASP.NET | Workstation GC vs server GC | mixed (`/db` −6%) | ❌ |
+| Bun | DB pool 16 → 4 | `/db` +12%, `/queries` +18%, `/items` +12% | ✅ |
+| Bun | 3 workers vs 2 | inconsistent, worse p99 | ❌ |
 
 ## Running
 
@@ -57,7 +66,7 @@ Requires Docker, [oha](https://github.com/hatoo/oha), `jq`, `curl` and `taskset`
 
 ```bash
 bench/run.sh                    # all services, max-throughput mode
-bench/run.sh axum spring        # a subset
+bench/run.sh axum go bun        # a subset
 RATE=2000 bench/run.sh          # fixed request rate with latency correction (fair tail latency)
 DURATION=60s WARMUP=30s CONCURRENCY=128 bench/run.sh
 SKIP_BUILD=1 bench/run.sh       # reuse built images

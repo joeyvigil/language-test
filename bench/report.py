@@ -16,7 +16,7 @@ import sys
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 PAGE = ROOT / "docs" / "index.html"
-SERVICES = ["fastapi", "fastify", "axum", "spring"]
+SERVICES = ["fastapi", "fastify", "axum", "spring", "go", "aspnet", "bun"]
 ENDPOINTS = ["plaintext", "json", "db", "queries", "items", "compute"]
 
 dirs = sys.argv[1:] or sorted(glob.glob(str(ROOT / "results/final/pass*")))

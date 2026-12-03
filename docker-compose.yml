@@ -88,7 +88,7 @@ services:
     profiles: ["go"]
     environment:
       <<: *env
-      POOL_SIZE: "16"
+      POOL_SIZE: "8"
 
   aspnet:
     <<: *service
@@ -96,7 +96,7 @@ services:
     profiles: ["aspnet"]
     environment:
       <<: *env
-      POOL_SIZE: "16"
+      POOL_SIZE: "8"
 
   bun:
     <<: *service
@@ -104,4 +104,4 @@ services:
     profiles: ["bun"]
     environment:
       <<: *env
-      POOL_SIZE: "16"
+      POOL_SIZE: "4"
