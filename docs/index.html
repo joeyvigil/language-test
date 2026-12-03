@@ -1,0 +1,909 @@
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="claude:viewport-fit-sides" content="cover">
+<title>REST Stack Benchmark</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&family=Space+Grotesk:wght@500;600;700&display=swap">
+<style>
+/* Layout: a single-column lab report. Small multiples per endpoint, so every chart keeps its own linear scale. */
+:root {
+  --bg: #f5f6f8;
+  --surface: #ffffff;
+  --ink: #161a20;
+  --ink-2: #5b6370;
+  --rule: #e2e5ea;
+  --axis: #c2c7cf;
+  --chip: #eceff3;
+  --s-fastapi: #257de0;
+  --s-fastify: #f47230;
+  --s-axum: #00b894;
+  --s-spring: #f2a600;
+  --f-display: "Space Grotesk", "Segoe UI", system-ui, sans-serif;
+  --f-body: Inter, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --f-mono: "JetBrains Mono", ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0d0f12; --surface: #16191e; --ink: #eceef1; --ink-2: #9aa1ab;
+    --rule: #2a2e35; --axis: #474c55; --chip: #22262d;
+    --s-fastapi: #338ced; --s-fastify: #e76624; --s-axum: #00a888; --s-spring: #d28e05;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #0d0f12; --surface: #16191e; --ink: #eceef1; --ink-2: #9aa1ab;
+  --rule: #2a2e35; --axis: #474c55; --chip: #22262d;
+  --s-fastapi: #338ced; --s-fastify: #e76624; --s-axum: #00a888; --s-spring: #d28e05;
+  color-scheme: dark;
+}
+
+* { box-sizing: border-box; }
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--ink);
+  font: 15px/1.55 var(--f-body);
+  -webkit-font-smoothing: antialiased;
+}
+.wrap {
+  max-width: 1100px;
+  margin: 0 auto;
+  padding-block: 40px 64px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+  display: flex;
+  flex-direction: column;
+  gap: 56px;
+}
+h1, h2, h3 { font-family: var(--f-display); text-wrap: balance; margin: 0; letter-spacing: -0.01em; }
+h1 { font-size: clamp(2rem, 5vw, 3rem); font-weight: 700; line-height: 1.05; }
+h2 { font-size: 1.5rem; font-weight: 600; }
+h3 { font-size: 1rem; font-weight: 600; }
+p { margin: 0; max-width: 68ch; }
+a { color: inherit; text-decoration-color: var(--axis); text-underline-offset: 3px; }
+a:hover { text-decoration-color: currentColor; }
+code, .mono { font-family: var(--f-mono); font-size: 0.86em; }
+code { background: var(--chip); padding: 1px 5px; border-radius: 4px; }
+.eyebrow {
+  font: 500 0.72rem/1 var(--f-mono);
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--ink-2);
+}
+.muted { color: var(--ink-2); }
+section { display: flex; flex-direction: column; gap: 20px; }
+.section-head { display: flex; flex-direction: column; gap: 8px; }
+
+/* Header */
+header { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); gap: 32px; align-items: end; }
+.intro { display: flex; flex-direction: column; gap: 14px; }
+.intro .lede { font-size: 1.08rem; color: var(--ink-2); }
+.stacks { display: flex; flex-wrap: wrap; gap: 8px 16px; margin-top: 4px; }
+.key { display: inline-flex; align-items: center; gap: 7px; font-size: 0.9rem; }
+.key i { width: 12px; height: 12px; border-radius: 3px; display: inline-block; flex: none; }
+
+/* Rig diagram: physical cores and their hyperthreads */
+.rig {
+  background: var(--surface);
+  border: 1px solid var(--rule);
+  border-radius: 10px;
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.rig-cores { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.core { border: 1px dashed var(--axis); border-radius: 8px; padding: 8px; display: flex; flex-direction: column; gap: 6px; }
+.core .eyebrow { font-size: 0.66rem; }
+.threads { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.thread { background: var(--chip); border-radius: 5px; padding: 6px 7px; font: 500 0.72rem/1.25 var(--f-mono); }
+.thread b { display: block; font-weight: 500; color: var(--ink-2); font-size: 0.64rem; }
+.thread.svc { outline: 1.5px solid var(--ink); outline-offset: -1.5px; }
+.rig p { font-size: 0.8rem; color: var(--ink-2); }
+
+/* Findings */
+.findings { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px 32px; }
+.finding { display: flex; flex-direction: column; gap: 4px; border-top: 1px solid var(--rule); padding-top: 14px; }
+.finding h3 { font-size: 1.02rem; }
+.finding p { color: var(--ink-2); font-size: 0.94rem; }
+
+/* Controls */
+.controls { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 20px; }
+.seg { display: inline-flex; background: var(--chip); border-radius: 8px; padding: 3px; gap: 2px; }
+.seg button {
+  font: 500 0.86rem/1 var(--f-body);
+  color: var(--ink-2);
+  background: transparent;
+  border: 0;
+  border-radius: 6px;
+  padding: 8px 12px;
+  cursor: pointer;
+}
+.seg button[aria-pressed="true"] { background: var(--surface); color: var(--ink); box-shadow: 0 1px 2px rgba(0,0,0,.12); }
+.seg button:focus-visible { outline: 2px solid var(--ink); outline-offset: 1px; }
+.legend { display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: 0.86rem; color: var(--ink-2); }
+
+/* Chart cards */
+.grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
+.grid.four { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.card {
+  background: var(--surface);
+  border: 1px solid var(--rule);
+  border-radius: 10px;
+  padding: 16px 16px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+}
+.card-head { display: flex; flex-direction: column; gap: 3px; }
+.card-head .route { font: 500 0.95rem/1.2 var(--f-mono); color: var(--ink); }
+.card-head p { font-size: 0.82rem; color: var(--ink-2); }
+.dir { font: 500 0.68rem/1 var(--f-mono); color: var(--ink-2); text-transform: uppercase; letter-spacing: 0.06em; }
+
+.bars { display: flex; flex-direction: column; gap: 9px; }
+.bar-row { display: grid; grid-template-columns: 4.6rem minmax(0, 1fr); align-items: center; gap: 8px; }
+.bar-row .name { font-size: 0.8rem; color: var(--ink-2); white-space: nowrap; }
+.plot { position: relative; padding-right: 4.4rem; height: 18px; }
+.plot .gl { position: absolute; top: -4px; bottom: -4px; width: 1px; background: var(--rule); }
+.bar {
+  position: relative;
+  height: 18px;
+  border-radius: 0 4px 4px 0;
+  min-width: 2px;
+  cursor: default;
+  outline: none;
+}
+.bar:hover, .bar:focus-visible { filter: brightness(1.12); }
+.bar:focus-visible { box-shadow: 0 0 0 2px var(--surface), 0 0 0 4px var(--ink); }
+.bar .val {
+  position: absolute;
+  left: calc(100% + 6px);
+  top: 50%;
+  transform: translateY(-50%);
+  font: 500 0.76rem/1 var(--f-mono);
+  font-variant-numeric: tabular-nums;
+  color: var(--ink);
+  white-space: nowrap;
+}
+.bar .val.lead::after { content: " ▲"; font-size: 0.6rem; color: var(--ink-2); }
+.ticks { position: relative; margin-left: calc(4.6rem + 8px); margin-right: 4.4rem; height: 14px; border-top: 1px solid var(--axis); }
+.ticks span {
+  position: absolute;
+  top: 3px;
+  transform: translateX(-50%);
+  font: 0.66rem/1 var(--f-mono);
+  font-variant-numeric: tabular-nums;
+  color: var(--ink-2);
+  white-space: nowrap;
+}
+.ticks span:first-child { transform: none; }
+.ticks span:last-child { transform: translateX(-100%); }
+
+/* Tooltip */
+.tip {
+  position: fixed;
+  z-index: 20;
+  pointer-events: none;
+  background: var(--surface);
+  color: var(--ink);
+  border: 1px solid var(--rule);
+  border-radius: 8px;
+  box-shadow: 0 6px 24px rgba(0,0,0,.16);
+  padding: 10px 12px;
+  font-size: 0.8rem;
+  min-width: 190px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.tip .t-head { display: flex; align-items: center; gap: 8px; color: var(--ink-2); font-size: 0.76rem; }
+.tip .t-head i { width: 14px; height: 3px; border-radius: 2px; display: inline-block; }
+.tip .t-val { font: 600 1.05rem/1.1 var(--f-display); }
+.tip dl { margin: 0; display: grid; grid-template-columns: auto auto; gap: 2px 14px; font-variant-numeric: tabular-nums; }
+.tip dt { color: var(--ink-2); }
+.tip dd { margin: 0; text-align: right; font-family: var(--f-mono); font-size: 0.76rem; }
+
+/* Tables */
+.table-wrap { overflow-x: auto; background: var(--surface); border: 1px solid var(--rule); border-radius: 10px; }
+table { border-collapse: collapse; width: 100%; font-size: 0.86rem; }
+th, td { padding: 9px 12px; text-align: left; border-bottom: 1px solid var(--rule); vertical-align: top; }
+tbody tr:last-child td { border-bottom: 0; }
+thead th { font: 500 0.7rem/1.2 var(--f-mono); text-transform: uppercase; letter-spacing: 0.06em; color: var(--ink-2); background: var(--surface); white-space: nowrap; }
+td.num, th.num { text-align: right; font-family: var(--f-mono); font-size: 0.8rem; font-variant-numeric: tabular-nums; white-space: nowrap; }
+td.best { font-weight: 600; }
+.results th.group { text-align: center; border-left: 1px solid var(--rule); }
+.results td.first, .results th.first { border-left: 1px solid var(--rule); }
+.pill { display: inline-block; font: 500 0.7rem/1 var(--f-mono); padding: 4px 7px; border-radius: 999px; white-space: nowrap; }
+.pill.kept { background: color-mix(in srgb, var(--s-axum) 18%, transparent); }
+.pill.dropped { background: var(--chip); color: var(--ink-2); }
+
+/* Method */
+.cols { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px 40px; }
+.cols ul { margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 8px; color: var(--ink-2); font-size: 0.92rem; }
+.cols ul b { color: var(--ink); font-weight: 600; }
+footer { border-top: 1px solid var(--rule); padding-top: 18px; font-size: 0.84rem; color: var(--ink-2); display: flex; flex-wrap: wrap; gap: 8px 24px; justify-content: space-between; }
+
+@media (max-width: 960px) {
+  .grid, .grid.four { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  header { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 620px) {
+  .grid, .grid.four, .findings, .cols { grid-template-columns: minmax(0, 1fr); }
+  .wrap { gap: 44px; padding-block: 28px 48px; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .bar { transition: width 380ms cubic-bezier(.2,.7,.2,1); }
+}
+@media (forced-colors: active) {
+  .bar { forced-color-adjust: none; border: 1px solid CanvasText; }
+}
+</style>
+
+<div class="wrap">
+  <header>
+    <div class="intro">
+      <span class="eyebrow">Benchmark report · <span id="run-date">December 2026</span></span>
+      <h1>REST Stack Benchmark</h1>
+      <p class="lede">The same six-endpoint API in four stacks, each tuned the way an expert would ship it, then load-tested under identical CPU, memory and database limits.</p>
+      <div class="stacks" id="stack-keys"></div>
+    </div>
+    <aside class="rig" aria-label="How the test machine's CPU was divided">
+      <span class="eyebrow">Test rig · Intel i5-4300U, 2 cores / 4 threads</span>
+      <div class="rig-cores">
+        <div class="core">
+          <span class="eyebrow">Physical core 0</span>
+          <div class="threads">
+            <div class="thread svc"><b>CPU 0</b>service</div>
+            <div class="thread svc"><b>CPU 1</b>service</div>
+          </div>
+        </div>
+        <div class="core">
+          <span class="eyebrow">Physical core 1</span>
+          <div class="threads">
+            <div class="thread"><b>CPU 2</b>Postgres 19</div>
+            <div class="thread"><b>CPU 3</b>oha load</div>
+          </div>
+        </div>
+      </div>
+      <p>Each stack gets two hyperthreads of one physical core and 1 GiB of RAM. One stack runs at a time, against a fresh database.</p>
+    </aside>
+  </header>
+
+  <section aria-labelledby="findings-h">
+    <div class="section-head">
+      <span class="eyebrow">Summary</span>
+      <h2 id="findings-h">What the numbers say</h2>
+    </div>
+    <div class="findings">
+      <div class="finding">
+        <h3>Axum leads almost everywhere</h3>
+        <p id="f-axum">Highest throughput on five of six endpoints, the lowest latency, and a fraction of the memory.</p>
+      </div>
+      <div class="finding">
+        <h3>Fastify nearly matches it on database work</h3>
+        <p id="f-fastify">postgres.js pipelines queries over a small pool, which wins <code>/queries</code> outright.</p>
+      </div>
+      <div class="finding">
+        <h3>Spring is fast but heavy</h3>
+        <p id="f-spring">Second on CPU-bound work, at the cost of the largest memory footprint and the slowest start.</p>
+      </div>
+      <div class="finding">
+        <h3>Python pays for the interpreter</h3>
+        <p id="f-fastapi">FastAPI trails on I/O and falls far behind on CPU-bound work.</p>
+      </div>
+    </div>
+  </section>
+
+  <section aria-labelledby="endpoints-h">
+    <div class="section-head">
+      <span class="eyebrow">Per endpoint</span>
+      <h2 id="endpoints-h">Throughput and latency</h2>
+      <p class="muted">64 open connections, 60 s measured after a 30 s warmup, averaged over <span id="pass-count">2</span> passes. Each chart has its own scale. Hover or focus a bar for details.</p>
+    </div>
+    <div class="controls">
+      <div class="seg" role="group" aria-label="Metric">
+        <button type="button" id="m-rps" aria-pressed="true" data-metric="rps">Requests / sec</button>
+        <button type="button" id="m-p99" aria-pressed="false" data-metric="p99">p99 latency</button>
+      </div>
+      <div class="legend" id="legend"></div>
+    </div>
+    <div class="grid" id="endpoint-grid"></div>
+  </section>
+
+  <section aria-labelledby="footprint-h">
+    <div class="section-head">
+      <span class="eyebrow">Cost</span>
+      <h2 id="footprint-h">Efficiency and footprint</h2>
+      <p class="muted">Throughput says how fast a stack can go. These say what it costs to get there.</p>
+    </div>
+    <div class="grid four" id="footprint-grid"></div>
+  </section>
+
+  <section aria-labelledby="table-h">
+    <div class="section-head">
+      <span class="eyebrow">Table view</span>
+      <h2 id="table-h">All results</h2>
+      <p class="muted">Requests per second and p99 latency. Bold marks the best value in each row. Spread is the difference between the two passes.</p>
+    </div>
+    <div class="table-wrap">
+      <table class="results" id="results-table"></table>
+    </div>
+  </section>
+
+  <section aria-labelledby="tuning-h">
+    <div class="section-head">
+      <span class="eyebrow">Fairness</span>
+      <h2 id="tuning-h">Tuning log</h2>
+      <p class="muted">Every stack got one A/B round of production-realistic changes. Only clear wins were kept, measured under the same pinning.</p>
+    </div>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>Stack</th><th>Change</th><th>Result</th><th>Kept</th></tr></thead>
+        <tbody>
+          <tr><td>Fastify</td><td>postgres.js 3.4.5 → 4.2.0</td><td>3.4.5 slowed down under load: <code>/queries</code> fell from 620 to 230 req/s within a minute</td><td><span class="pill kept">kept</span></td></tr>
+          <tr><td>Fastify</td><td>DB pool 16 → 4</td><td><code>/db</code> +17%, <code>/queries</code> +31%, <code>/items</code> +21%</td><td><span class="pill kept">kept</span></td></tr>
+          <tr><td>Fastify</td><td>DB pool 4 → 2</td><td>About +6% more, but one connection per process isn't production-realistic</td><td><span class="pill dropped">dropped</span></td></tr>
+          <tr><td>Fastify</td><td>Node GC semi-space 32/64 MB, 3 workers</td><td>No gain</td><td><span class="pill dropped">dropped</span></td></tr>
+          <tr><td>FastAPI</td><td>Typed Pydantic responses instead of <code>ORJSONResponse</code></td><td>FastAPI's recommended path; <code>ORJSONResponse</code> is deprecated</td><td><span class="pill kept">kept</span></td></tr>
+          <tr><td>FastAPI</td><td>uvloop 0.23 → 0.21 (Python 3.15 → 3.13)</td><td><code>/plaintext</code> +22–28%</td><td><span class="pill kept">kept</span></td></tr>
+          <tr><td>FastAPI</td><td>DB pool 16 → 32</td><td><code>/db</code> and <code>/items</code> about +8%</td><td><span class="pill kept">kept</span></td></tr>
+          <tr><td>FastAPI</td><td>Granian server; plain asyncio loop</td><td>No gain, or slower</td><td><span class="pill dropped">dropped</span></td></tr>
+          <tr><td>Axum</td><td>sqlx → tokio-postgres + deadpool</td><td><code>/db</code> +60%, <code>/items</code> +59%</td><td><span class="pill kept">kept</span></td></tr>
+          <tr><td>Axum</td><td>DB pool 16 → 8</td><td>About +8–10%</td><td><span class="pill kept">kept</span></td></tr>
+          <tr><td>Axum</td><td><code>target-cpu=native</code></td><td>No gain, and less portable</td><td><span class="pill dropped">dropped</span></td></tr>
+          <tr><td>Spring</td><td>DB pool 8 / 32 / 64 vs 16</td><td>No consistent winner</td><td><span class="pill dropped">dropped</span></td></tr>
+          <tr><td>Spring</td><td>G1 and Generational ZGC vs ParallelGC</td><td>ParallelGC was fastest</td><td><span class="pill dropped">dropped</span></td></tr>
+          <tr><td>Spring</td><td>Jetty vs Tomcat</td><td>Mixed throughput, about 1.7× worse p99</td><td><span class="pill dropped">dropped</span></td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section aria-labelledby="method-h">
+    <div class="section-head">
+      <span class="eyebrow">Method</span>
+      <h2 id="method-h">How it was measured, and the limits</h2>
+    </div>
+    <div class="cols">
+      <div>
+        <h3 style="margin-bottom:10px">Setup</h3>
+        <ul>
+          <li><b>Endpoints:</b> <code>/plaintext</code>, <code>/json</code>, one random row (<code>/db</code>), 20 sequential rows (<code>/queries</code>), a JSON insert (<code>POST /items</code>), and naive recursive fib(25) (<code>/compute</code>).</li>
+          <li><b>Load:</b> <a href="https://github.com/hatoo/oha">oha</a> with 64 connections at maximum rate, pinned to its own CPU.</li>
+          <li><b>Database:</b> Postgres 19 on one CPU, with <code>fsync</code> off so writes measure the framework, not the disk.</li>
+          <li><b>Repeatability:</b> two full passes, which agree within 3% on almost every endpoint (6% at most).</li>
+        </ul>
+      </div>
+      <div>
+        <h3 style="margin-bottom:10px">Limits</h3>
+        <ul>
+          <li><b>One small machine.</b> The service's two CPUs are hyperthreads of one physical core, and Postgres and the load generator share the other. Compare stacks with each other, not with production numbers.</li>
+          <li><b>Load generator ceiling.</b> On <code>/plaintext</code> and <code>/json</code> Axum used under 80% of its CPU, so oha, not Axum, set its number.</li>
+          <li><b>Database ceiling.</b> With one Postgres CPU, the fastest stacks are partly limited by the database on DB endpoints.</li>
+          <li><b>Noise.</b> Treat differences under about 5% as noise; Spring moved 2–5% between runs with no config change.</li>
+        </ul>
+      </div>
+    </div>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>Stack</th><th>Runtime and framework</th><th>Key settings</th></tr></thead>
+        <tbody>
+          <tr><td><span class="key"><i style="background:var(--s-fastapi)"></i>FastAPI</span></td><td>Python 3.13 · FastAPI 0.165 · uvicorn 0.55 · asyncpg 0.32</td><td>2 processes, uvloop 0.21, httptools, pool 32</td></tr>
+          <tr><td><span class="key"><i style="background:var(--s-fastify)"></i>Fastify</span></td><td>Node 26 LTS · Fastify 5.12 · postgres.js 4.2</td><td>2 cluster workers, response schemas, pool 4</td></tr>
+          <tr><td><span class="key"><i style="background:var(--s-axum)"></i>Axum</span></td><td>Rust stable · Axum 0.8.9 · Tokio 1.54 · tokio-postgres 0.7</td><td>Fat LTO, mimalloc, cached prepared statements, pool 8</td></tr>
+          <tr><td><span class="key"><i style="background:var(--s-spring)"></i>Spring</span></td><td>Java 25 · Spring Boot 4.2 (MVC, Tomcat) · HikariCP</td><td>Virtual threads, ParallelGC, 512 MiB fixed heap, pool 16</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <footer>
+    <span>Source, raw results and the benchmark script: <a href="https://github.com/joeyvigil/language-test">github.com/joeyvigil/language-test</a></span>
+    <span class="mono" id="env-line"></span>
+  </footer>
+</div>
+
+<div class="tip" id="tip" hidden></div>
+
+<!-- BENCH-DATA:START -->
+<script id="bench-data" type="application/json">
+{
+ "passes": 2,
+ "env": "date: 2026-12-03T10:17:05-06:00\nhost: Linux 7.2.15-4-omarchy x86_64\ncpu: Intel(R) Core(TM) i5-4300U CPU @ 1.90GHz\ncores: 4\nduration=60s warmup=30s concurrency=64 rate=max\noha: oha 1.17.0\ndocker: 29.9.2",
+ "services": {
+  "fastapi": {
+   "endpoints": {
+    "plaintext": {
+     "rps": 7223,
+     "spread": 2.4,
+     "p50": 8.71,
+     "p99": 16.82,
+     "p999": 23.65,
+     "cpu": 185.7,
+     "peak": 105.2,
+     "errors": 0
+    },
+    "json": {
+     "rps": 6620,
+     "spread": 1.4,
+     "p50": 9.64,
+     "p99": 17.54,
+     "p999": 25.31,
+     "cpu": 187.8,
+     "peak": 105.7,
+     "errors": 0
+    },
+    "db": {
+     "rps": 2754,
+     "spread": 6.1,
+     "p50": 20.43,
+     "p99": 59.73,
+     "p999": 91.81,
+     "cpu": 172.1,
+     "peak": 106.3,
+     "errors": 0
+    },
+    "queries": {
+     "rps": 525,
+     "spread": 0.4,
+     "p50": 121.16,
+     "p99": 195.88,
+     "p999": 248.49,
+     "cpu": 141.6,
+     "peak": 107.0,
+     "errors": 0
+    },
+    "items": {
+     "rps": 2388,
+     "spread": 2.1,
+     "p50": 22.66,
+     "p99": 66.3,
+     "p999": 97.61,
+     "cpu": 179.4,
+     "peak": 107.0,
+     "errors": 0
+    },
+    "compute": {
+     "rps": 62,
+     "spread": 1.6,
+     "p50": 1040.78,
+     "p99": 2628.68,
+     "p999": 8995.87,
+     "cpu": 199.3,
+     "peak": 107.4,
+     "errors": 0
+    }
+   },
+   "idle_mem": 103.8,
+   "peak_mem": 107.8,
+   "startup": 4.58
+  },
+  "fastify": {
+   "endpoints": {
+    "plaintext": {
+     "rps": 23276,
+     "spread": 0.4,
+     "p50": 2.46,
+     "p99": 7.47,
+     "p999": 10.71,
+     "cpu": 134.3,
+     "peak": 121.1,
+     "errors": 0
+    },
+    "json": {
+     "rps": 22682,
+     "spread": 0.7,
+     "p50": 2.52,
+     "p99": 7.55,
+     "p999": 10.73,
+     "cpu": 136.8,
+     "peak": 110.2,
+     "errors": 0
+    },
+    "db": {
+     "rps": 12042,
+     "spread": 0.1,
+     "p50": 4.97,
+     "p99": 12.12,
+     "p999": 18.16,
+     "cpu": 122.8,
+     "peak": 154.7,
+     "errors": 0
+    },
+    "queries": {
+     "rps": 1512,
+     "spread": 0.1,
+     "p50": 41.3,
+     "p99": 77.87,
+     "p999": 100.53,
+     "cpu": 83.4,
+     "peak": 162.3,
+     "errors": 0
+    },
+    "items": {
+     "rps": 8977,
+     "spread": 2.8,
+     "p50": 6.63,
+     "p99": 16.42,
+     "p999": 37.94,
+     "cpu": 134.5,
+     "peak": 163.8,
+     "errors": 0
+    },
+    "compute": {
+     "rps": 754,
+     "spread": 0.0,
+     "p50": 80.58,
+     "p99": 165.43,
+     "p999": 215.51,
+     "cpu": 194.7,
+     "peak": 158.4,
+     "errors": 0
+    }
+   },
+   "idle_mem": 90.2,
+   "peak_mem": 165.7,
+   "startup": 2.02
+  },
+  "axum": {
+   "endpoints": {
+    "plaintext": {
+     "rps": 36300,
+     "spread": 0.7,
+     "p50": 1.58,
+     "p99": 5.09,
+     "p999": 8.05,
+     "cpu": 78.0,
+     "peak": 12.4,
+     "errors": 0
+    },
+    "json": {
+     "rps": 36018,
+     "spread": 0.1,
+     "p50": 1.6,
+     "p99": 5.0,
+     "p999": 7.66,
+     "cpu": 79.0,
+     "peak": 12.6,
+     "errors": 0
+    },
+    "db": {
+     "rps": 13520,
+     "spread": 1.2,
+     "p50": 4.3,
+     "p99": 9.38,
+     "p999": 13.09,
+     "cpu": 73.3,
+     "peak": 13.5,
+     "errors": 0
+    },
+    "queries": {
+     "rps": 1012,
+     "spread": 1.7,
+     "p50": 61.22,
+     "p99": 91.31,
+     "p999": 131.57,
+     "cpu": 37.8,
+     "peak": 12.9,
+     "errors": 0
+    },
+    "items": {
+     "rps": 9688,
+     "spread": 2.3,
+     "p50": 5.92,
+     "p99": 14.5,
+     "p999": 30.71,
+     "cpu": 66.2,
+     "peak": 12.1,
+     "errors": 0
+    },
+    "compute": {
+     "rps": 3578,
+     "spread": 0.1,
+     "p50": 18.52,
+     "p99": 28.21,
+     "p999": 35.83,
+     "cpu": 190.1,
+     "peak": 11.1,
+     "errors": 0
+    }
+   },
+   "idle_mem": 7.8,
+   "peak_mem": 13.5,
+   "startup": 1.33
+  },
+  "spring": {
+   "endpoints": {
+    "plaintext": {
+     "rps": 19172,
+     "spread": 3.4,
+     "p50": 3.12,
+     "p99": 7.94,
+     "p999": 12.43,
+     "cpu": 140.8,
+     "peak": 651.4,
+     "errors": 0
+    },
+    "json": {
+     "rps": 18340,
+     "spread": 4.6,
+     "p50": 3.25,
+     "p99": 8.48,
+     "p999": 20.05,
+     "cpu": 139.2,
+     "peak": 658.0,
+     "errors": 0
+    },
+    "db": {
+     "rps": 8439,
+     "spread": 0.4,
+     "p50": 6.71,
+     "p99": 23.84,
+     "p999": 36.11,
+     "cpu": 130.1,
+     "peak": 673.0,
+     "errors": 0
+    },
+    "queries": {
+     "rps": 749,
+     "spread": 2.4,
+     "p50": 63.37,
+     "p99": 359.85,
+     "p999": 647.86,
+     "cpu": 129.2,
+     "peak": 674.6,
+     "errors": 0
+    },
+    "items": {
+     "rps": 6868,
+     "spread": 2.6,
+     "p50": 8.05,
+     "p99": 32.41,
+     "p999": 54.67,
+     "cpu": 131.8,
+     "peak": 677.5,
+     "errors": 0
+    },
+    "compute": {
+     "rps": 2360,
+     "spread": 0.2,
+     "p50": 26.41,
+     "p99": 37.52,
+     "p999": 54.46,
+     "cpu": 190.2,
+     "peak": 678.1,
+     "errors": 0
+    }
+   },
+   "idle_mem": 618.2,
+   "peak_mem": 678.6,
+   "startup": 6.22
+  }
+ }
+}
+</script>
+<!-- BENCH-DATA:END -->
+
+<script>
+(() => {
+  const DATA = JSON.parse(document.getElementById('bench-data').textContent);
+  const STACKS = [
+    { id: 'fastapi', name: 'FastAPI', lang: 'Python' },
+    { id: 'fastify', name: 'Fastify', lang: 'Node.js' },
+    { id: 'axum',    name: 'Axum',    lang: 'Rust' },
+    { id: 'spring',  name: 'Spring',  lang: 'Java' },
+  ];
+  const ENDPOINTS = [
+    { id: 'plaintext', route: 'GET /plaintext', desc: 'Raw HTTP overhead' },
+    { id: 'json',      route: 'GET /json',      desc: 'JSON serialization' },
+    { id: 'db',        route: 'GET /db',        desc: 'One random row' },
+    { id: 'queries',   route: 'GET /queries?count=20', desc: '20 sequential rows' },
+    { id: 'items',     route: 'POST /items',    desc: 'Parse JSON, insert, return 201' },
+    { id: 'compute',   route: 'GET /compute?n=25', desc: 'CPU-bound: recursive fib(25)' },
+  ];
+  const color = id => `var(--s-${id})`;
+  const S = DATA.services || {};
+  if (!S.axum) return;
+
+  const fmt = (v, d = 0) => v.toLocaleString('en-US', { maximumFractionDigits: d, minimumFractionDigits: d });
+  const fmtMs = v => v >= 100 ? fmt(v) : v >= 10 ? fmt(v, 1) : fmt(v, 2);
+  const compact = v => v >= 10000 ? fmt(v / 1000) + 'K' : fmt(v);
+  function niceMax(v) {
+    const p = Math.pow(10, Math.floor(Math.log10(v)));
+    for (const m of [1, 1.2, 1.5, 2, 2.5, 3, 4, 5, 6, 8, 10]) if (m * p >= v) return m * p;
+    return 10 * p;
+  }
+  const el = (tag, cls, text) => { const n = document.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = text; return n; };
+
+  // Keys and legend
+  const keys = document.getElementById('stack-keys');
+  const legend = document.getElementById('legend');
+  for (const s of STACKS) {
+    for (const host of [keys, legend]) {
+      const k = el('span', 'key');
+      const sw = el('i'); sw.style.background = color(s.id);
+      k.append(sw, document.createTextNode(host === keys ? `${s.name} (${s.lang})` : s.name));
+      host.append(k);
+    }
+  }
+  document.getElementById('pass-count').textContent = DATA.passes;
+  const envDate = (DATA.env.match(/date: (\d{4}-\d{2}-\d{2})/) || [])[1];
+  if (envDate) document.getElementById('run-date').textContent = new Date(envDate + 'T12:00:00').toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' });
+  const envLine = DATA.env.split('\n').filter(l => /^(oha|docker):/.test(l)).join(' · ');
+  document.getElementById('env-line').textContent = envLine;
+
+  // Data-driven summary text
+  const ep = (s, e) => S[s].endpoints[e];
+  const ratio = (a, b) => (a / b).toFixed(a / b >= 10 ? 0 : 1);
+  document.getElementById('f-axum').textContent =
+    `Highest throughput on five of six endpoints, ${ratio(ep('axum','compute').rps, ep('spring','compute').rps)}× Spring on CPU-bound work, and ${fmt(S.axum.idle_mem)} MiB of memory at idle. On /db it used only ${fmt(ep('axum','db').cpu)}% of its two CPUs, so Postgres was the limit.`;
+  document.getElementById('f-fastify').textContent =
+    `${fmt(ep('fastify','db').rps / 1000, 1)}K req/s on /db against Axum's ${fmt(ep('axum','db').rps / 1000, 1)}K, and ${ratio(ep('fastify','queries').rps, ep('axum','queries').rps)}× Axum on /queries, because postgres.js pipelines queries over a small shared pool.`;
+  document.getElementById('f-spring').textContent =
+    `Second on CPU-bound work at ${fmt(ep('spring','compute').rps)} req/s, but ${fmt(S.spring.idle_mem)} MiB at idle (${ratio(S.spring.idle_mem, S.axum.idle_mem)}× Axum) and ${fmt(S.spring.startup, 1)} s to start.`;
+  document.getElementById('f-fastapi').textContent =
+    `${ratio(ep('fastify','db').rps, ep('fastapi','db').rps)}× behind Fastify on /db and ${ratio(ep('axum','compute').rps, ep('fastapi','compute').rps)}× behind Axum on recursive fib, where p99 latency reached ${fmt(ep('fastapi','compute').p99 / 1000, 1)} s.`;
+
+  // Tooltip
+  const tip = document.getElementById('tip');
+  function showTip(target, x, y) {
+    const t = target._tip;
+    tip.replaceChildren();
+    const head = el('div', 't-head');
+    const line = el('i'); line.style.background = color(t.stack.id);
+    head.append(line, document.createTextNode(`${t.stack.name} · ${t.title}`));
+    tip.append(head, el('div', 't-val', t.value));
+    const dl = el('dl');
+    for (const [k, v] of t.rows) dl.append(el('dt', null, k), el('dd', null, v));
+    if (t.rows.length) tip.append(dl);
+    tip.hidden = false;
+    const r = tip.getBoundingClientRect();
+    let left = x + 14, top = y + 14;
+    if (left + r.width > innerWidth - 8) left = x - r.width - 14;
+    if (top + r.height > innerHeight - 8) top = y - r.height - 14;
+    tip.style.left = Math.max(8, left) + 'px';
+    tip.style.top = Math.max(8, top) + 'px';
+  }
+  const hideTip = () => { tip.hidden = true; };
+  addEventListener('scroll', hideTip, { passive: true });
+
+  // One horizontal bar chart: values[] in STACKS order
+  function barChart({ title, route, desc, dir, values, unit, format, tipRows }) {
+    const card = el('article', 'card');
+    const head = el('div', 'card-head');
+    head.append(el('span', 'route', route));
+    if (desc) head.append(el('p', null, desc));
+    card.append(head);
+    const max = niceMax(Math.max(...values));
+    const best = dir === 'lower' ? Math.min(...values) : Math.max(...values);
+    const bars = el('div', 'bars');
+    STACKS.forEach((s, i) => {
+      const row = el('div', 'bar-row');
+      row.append(el('span', 'name', s.name));
+      const plot = el('div', 'plot');
+      for (const f of [0.5, 1]) { const g = el('span', 'gl'); g.style.left = `calc((100% - 4.4rem) * ${f})`; plot.append(g); }
+      const bar = el('div', 'bar');
+      bar.style.background = color(s.id);
+      bar.style.width = '0%';
+      requestAnimationFrame(() => { bar.style.width = (values[i] / max * 100) + '%'; });
+      bar.tabIndex = 0;
+      const label = format(values[i]);
+      bar.setAttribute('role', 'img');
+      bar.setAttribute('aria-label', `${s.name}: ${label} ${unit}`);
+      const val = el('span', 'val' + (values[i] === best ? ' lead' : ''), label);
+      bar.append(val);
+      bar._tip = { stack: s, title: route, value: `${label} ${unit}`, rows: tipRows ? tipRows(s.id) : [] };
+      bar.addEventListener('pointermove', e => showTip(bar, e.clientX, e.clientY));
+      bar.addEventListener('pointerleave', hideTip);
+      bar.addEventListener('focus', () => { const r = bar.getBoundingClientRect(); showTip(bar, r.right, r.top); });
+      bar.addEventListener('blur', hideTip);
+      plot.append(bar);
+      row.append(plot);
+      bars.append(row);
+    });
+    card.append(bars);
+    const ticks = el('div', 'ticks');
+    for (const f of [0, 0.5, 1]) {
+      const t = el('span', null, format(max * f, true));
+      t.style.left = (f * 100) + '%';
+      ticks.append(t);
+    }
+    card.append(ticks);
+    card.append(el('span', 'dir', dir === 'lower' ? 'Lower is better · ▲ best' : 'Higher is better · ▲ best'));
+    return card;
+  }
+
+  // Endpoint grid
+  const grid = document.getElementById('endpoint-grid');
+  let metric = 'rps';
+  try { metric = localStorage.getItem('bench-metric') || 'rps'; } catch (e) {}
+  function renderEndpoints() {
+    grid.replaceChildren();
+    for (const e of ENDPOINTS) {
+      const values = STACKS.map(s => S[s.id].endpoints[e.id][metric]);
+      grid.append(barChart({
+        route: e.route, desc: e.desc,
+        dir: metric === 'rps' ? 'higher' : 'lower',
+        values,
+        unit: metric === 'rps' ? 'req/s' : 'ms p99',
+        format: (v, tick) => metric === 'rps' ? (tick ? compact(v) : fmt(v)) : (tick ? fmt(v) : fmtMs(v)),
+        tipRows: id => {
+          const d = S[id].endpoints[e.id];
+          return [
+            ['Requests / sec', fmt(d.rps)],
+            ['p50 / p99', `${fmtMs(d.p50)} / ${fmtMs(d.p99)} ms`],
+            ['p99.9', `${fmtMs(d.p999)} ms`],
+            ['CPU used', `${fmt(d.cpu)}% of 200%`],
+            ['Spread between passes', `${fmt(d.spread, 1)}%`],
+          ];
+        },
+      }));
+    }
+    for (const b of document.querySelectorAll('.seg button')) b.setAttribute('aria-pressed', String(b.dataset.metric === metric));
+  }
+  for (const b of document.querySelectorAll('.seg button')) {
+    b.addEventListener('click', () => {
+      metric = b.dataset.metric;
+      try { localStorage.setItem('bench-metric', metric); } catch (e) {}
+      renderEndpoints();
+    });
+  }
+  renderEndpoints();
+
+  // Footprint grid
+  const fp = document.getElementById('footprint-grid');
+  const perCore = id => ep(id, 'db').rps / (ep(id, 'db').cpu / 100);
+  fp.append(
+    barChart({ route: '/db per CPU', desc: 'Requests per second for each full CPU of work used', dir: 'higher',
+      values: STACKS.map(s => perCore(s.id)), unit: 'req/s per CPU', format: (v, t) => t ? compact(v) : fmt(v),
+      tipRows: id => [['Requests / sec', fmt(ep(id, 'db').rps)], ['CPU used', `${fmt(ep(id, 'db').cpu)}%`]] }),
+    barChart({ route: 'Idle memory', desc: 'Resident memory after startup, before load', dir: 'lower',
+      values: STACKS.map(s => S[s.id].idle_mem), unit: 'MiB', format: v => fmt(v),
+      tipRows: id => [['Peak under load', `${fmt(S[id].peak_mem)} MiB`]] }),
+    barChart({ route: 'Peak memory', desc: 'Highest resident memory across all endpoints', dir: 'lower',
+      values: STACKS.map(s => S[s.id].peak_mem), unit: 'MiB', format: v => fmt(v),
+      tipRows: id => [['Idle', `${fmt(S[id].idle_mem)} MiB`]] }),
+    barChart({ route: 'Startup', desc: 'Container start to first successful response', dir: 'lower',
+      values: STACKS.map(s => S[s.id].startup), unit: 's', format: v => fmt(v, 1),
+      tipRows: () => [] }),
+  );
+
+  // Results table
+  const table = document.getElementById('results-table');
+  const thead = el('thead');
+  const h1 = el('tr'); h1.append(el('th', null, ''));
+  for (const s of STACKS) { const th = el('th', 'group', s.name); th.colSpan = 3; h1.append(th); }
+  const h2 = el('tr'); h2.append(el('th', null, 'Endpoint'));
+  for (const s of STACKS) { h2.append(el('th', 'num first', 'req/s'), el('th', 'num', 'p99 ms'), el('th', 'num', 'spread')); }
+  thead.append(h1, h2);
+  const tbody = el('tbody');
+  for (const e of ENDPOINTS) {
+    const tr = el('tr');
+    const c = el('td'); c.append(el('code', null, e.route)); tr.append(c);
+    const rps = STACKS.map(s => ep(s.id, e.id).rps), p99 = STACKS.map(s => ep(s.id, e.id).p99);
+    STACKS.forEach((s, i) => {
+      const d = ep(s.id, e.id);
+      tr.append(
+        el('td', 'num first' + (d.rps === Math.max(...rps) ? ' best' : ''), fmt(d.rps)),
+        el('td', 'num' + (d.p99 === Math.min(...p99) ? ' best' : ''), fmtMs(d.p99)),
+        el('td', 'num', fmt(d.spread, 1) + '%'),
+      );
+    });
+    tbody.append(tr);
+  }
+  for (const [label, key, unit, digits] of [['Idle memory', 'idle_mem', 'MiB', 0], ['Peak memory', 'peak_mem', 'MiB', 0], ['Startup', 'startup', 's', 1]]) {
+    const tr = el('tr');
+    tr.append(el('td', null, label));
+    const vals = STACKS.map(s => S[s.id][key]);
+    STACKS.forEach((s, i) => {
+      const td = el('td', 'num first' + (vals[i] === Math.min(...vals) ? ' best' : ''), `${fmt(vals[i], digits)} ${unit}`);
+      td.colSpan = 3;
+      tr.append(td);
+    });
+    tbody.append(tr);
+  }
+  table.append(thead, tbody);
+})();
+</script>

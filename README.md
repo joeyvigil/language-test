@@ -2,6 +2,8 @@
 
 The same REST API implemented in four stacks, each tuned the way an expert would ship it, then benchmarked under identical constraints.
 
+**Results:** open [`docs/index.html`](docs/index.html) for the charted report. Raw data from the final two passes is in [`results/final/`](results/final/).
+
 | Service | Stack | Key optimizations |
 |---|---|---|
 | `fastapi` | Python 3.13, FastAPI 0.165, uvicorn 0.55, uvloop 0.21, asyncpg 0.32 | 1 process per core, uvloop, httptools, typed responses (Pydantic serializes straight to bytes), access log off |
@@ -23,7 +25,7 @@ The same REST API implemented in four stacks, each tuned the way an expert would
 ## Fairness rules
 
 - **One service runs at a time**, against a freshly initialized Postgres 19.
-- **CPU pinning** (4-core host): service on cores 0–1, Postgres on core 2, oha on core 3.
+- **CPU pinning** (2-core / 4-thread host): service on CPUs 0–1, Postgres on CPU 2, oha on CPU 3. CPUs 0–1 are hyperthreads of one physical core, so every service gets about one physical core of compute.
 - **Same budgets**: 2 CPUs and 1 GiB RAM each. DB pool size is tuned per stack (see the tuning log below).
 - **Warmup before every measurement.** This matters most for the JVM's JIT.
 - Postgres runs with `fsync=off` / `synchronous_commit=off`, so writes measure the framework, not the disk.
@@ -63,6 +65,12 @@ SKIP_BUILD=1 bench/run.sh       # reuse built images
 
 Results go to `results/<timestamp>/`: raw oha JSON per run, `summary.csv`, and `env.txt`.
 
+Regenerate the report from any set of passes (averages them):
+
+```bash
+bench/report.py results/<pass1> results/<pass2>   # default: results/final/pass*
+```
+
 Run a single service by hand:
 
 ```bash
@@ -74,6 +82,6 @@ curl localhost:18080/queries?count=5
 
 - **FastAPI pins Python 3.13 and uvloop 0.21 on purpose.** uvloop 0.23 measured about 28% slower on `/plaintext`, and 0.21 has no Python 3.15 wheels. Everything else is on current versions.
 
-- **Single machine.** The load generator and Postgres compete with the service for memory bandwidth and caches, even when pinned. Compare relative numbers, not absolutes.
+- **Single small machine.** The results were measured on an Intel i5-4300U (2 cores / 4 threads). The service's two CPUs share one physical core, and Postgres and the load generator share the other, so they also compete for caches and memory bandwidth. Compare stacks with each other, not with production numbers.
 - **Postgres has one core.** Fast stacks will hit Postgres's limit on the DB endpoints before their own. If two stacks tie on `/db`, check Postgres CPU usage before concluding they're equal.
 - **Max-throughput mode understates tail latency** (coordinated omission). Use `RATE=` for latency comparisons, at a rate every stack can sustain.
