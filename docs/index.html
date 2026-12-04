@@ -1,3 +1,6 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="claude:viewport-fit-sides" content="cover">
@@ -243,6 +246,8 @@ footer { border-top: 1px solid var(--rule); padding-top: 18px; font-size: 0.84re
   .bar { forced-color-adjust: none; border: 1px solid CanvasText; }
 }
 </style>
+</head>
+<body>
 
 <div class="wrap">
   <header>
@@ -281,16 +286,24 @@ footer { border-top: 1px solid var(--rule); padding-top: 18px; font-size: 0.84re
     </div>
     <div class="findings">
       <div class="finding">
-        <h3>Axum leads almost everywhere</h3>
-        <p id="f-axum">Highest throughput on five of six endpoints, the lowest latency, and a fraction of the memory.</p>
+        <h3>Axum leads on raw speed</h3>
+        <p id="f-axum">Fastest on plaintext, JSON and CPU-bound work, with the lowest database latency.</p>
       </div>
       <div class="finding">
-        <h3>Fastify nearly matches it on database work</h3>
-        <p id="f-fastify">postgres.js pipelines queries over a small pool, which wins <code>/queries</code> outright.</p>
+        <h3>Bun wins the database endpoints</h3>
+        <p id="f-bun">Bun's built-in Postgres client pipelines queries, which beats Axum on <code>/db</code>.</p>
+      </div>
+      <div class="finding">
+        <h3>Fastify keeps up on database work</h3>
+        <p id="f-fastify">postgres.js pipelines over a small pool too, which wins <code>/queries</code>.</p>
+      </div>
+      <div class="finding">
+        <h3>Go and ASP.NET are balanced and lean</h3>
+        <p id="f-goaspnet">Both land mid-pack on I/O; ASP.NET is second on CPU work and Go uses the least memory.</p>
       </div>
       <div class="finding">
         <h3>Spring is fast but heavy</h3>
-        <p id="f-spring">Second on CPU-bound work, at the cost of the largest memory footprint and the slowest start.</p>
+        <p id="f-spring">Strong on CPU-bound work, at the cost of the largest memory footprint and the slowest start.</p>
       </div>
       <div class="finding">
         <h3>Python pays for the interpreter</h3>
@@ -697,6 +710,207 @@ footer { border-top: 1px solid var(--rule); padding-top: 18px; font-size: 0.84re
    "idle_mem": 618.2,
    "peak_mem": 678.6,
    "startup": 6.22
+  },
+  "go": {
+   "endpoints": {
+    "plaintext": {
+     "rps": 25242,
+     "spread": 3.9,
+     "p50": 2.17,
+     "p99": 8.46,
+     "p999": 14.59,
+     "cpu": 112.8,
+     "peak": 14.5,
+     "errors": 0
+    },
+    "json": {
+     "rps": 25717,
+     "spread": 0.4,
+     "p50": 2.17,
+     "p99": 7.72,
+     "p999": 12.09,
+     "cpu": 125.2,
+     "peak": 14.6,
+     "errors": 0
+    },
+    "db": {
+     "rps": 10094,
+     "spread": 8.1,
+     "p50": 5.69,
+     "p99": 17.04,
+     "p999": 27.42,
+     "cpu": 99.8,
+     "peak": 16.1,
+     "errors": 0
+    },
+    "queries": {
+     "rps": 870,
+     "spread": 16.9,
+     "p50": 67.59,
+     "p99": 162.06,
+     "p999": 229.5,
+     "cpu": 86.9,
+     "peak": 14.8,
+     "errors": 0
+    },
+    "items": {
+     "rps": 7590,
+     "spread": 21.9,
+     "p50": 7.39,
+     "p99": 24.55,
+     "p999": 61.73,
+     "cpu": 92.6,
+     "peak": 15.3,
+     "errors": 0
+    },
+    "compute": {
+     "rps": 2160,
+     "spread": 1.0,
+     "p50": 29.14,
+     "p99": 48.68,
+     "p999": 64.4,
+     "cpu": 191.2,
+     "peak": 15.5,
+     "errors": 0
+    }
+   },
+   "idle_mem": 6.0,
+   "peak_mem": 16.4,
+   "startup": 2.03
+  },
+  "aspnet": {
+   "endpoints": {
+    "plaintext": {
+     "rps": 29252,
+     "spread": 6.4,
+     "p50": 1.93,
+     "p99": 6.36,
+     "p999": 10.11,
+     "cpu": 108.7,
+     "peak": 33.5,
+     "errors": 0
+    },
+    "json": {
+     "rps": 28906,
+     "spread": 5.8,
+     "p50": 1.96,
+     "p99": 6.27,
+     "p999": 9.7,
+     "cpu": 107.7,
+     "peak": 41.2,
+     "errors": 0
+    },
+    "db": {
+     "rps": 10444,
+     "spread": 8.6,
+     "p50": 5.69,
+     "p99": 12.28,
+     "p999": 17.06,
+     "cpu": 107.0,
+     "peak": 51.6,
+     "errors": 0
+    },
+    "queries": {
+     "rps": 861,
+     "spread": 5.6,
+     "p50": 71.63,
+     "p99": 106.75,
+     "p999": 127.75,
+     "cpu": 158.8,
+     "peak": 56.2,
+     "errors": 0
+    },
+    "items": {
+     "rps": 8168,
+     "spread": 8.6,
+     "p50": 7.13,
+     "p99": 15.74,
+     "p999": 31.73,
+     "cpu": 111.8,
+     "peak": 55.6,
+     "errors": 0
+    },
+    "compute": {
+     "rps": 2648,
+     "spread": 3.6,
+     "p50": 23.66,
+     "p99": 36.16,
+     "p999": 45.09,
+     "cpu": 195.4,
+     "peak": 53.0,
+     "errors": 0
+    }
+   },
+   "idle_mem": 20.6,
+   "peak_mem": 59.0,
+   "startup": 2.05
+  },
+  "bun": {
+   "endpoints": {
+    "plaintext": {
+     "rps": 33314,
+     "spread": 6.5,
+     "p50": 1.68,
+     "p99": 6.07,
+     "p999": 10.81,
+     "cpu": 87.4,
+     "peak": 45.1,
+     "errors": 0
+    },
+    "json": {
+     "rps": 32782,
+     "spread": 15.6,
+     "p50": 1.7,
+     "p99": 6.4,
+     "p999": 10.38,
+     "cpu": 80.8,
+     "peak": 45.7,
+     "errors": 0
+    },
+    "db": {
+     "rps": 14869,
+     "spread": 9.6,
+     "p50": 4.01,
+     "p99": 10.43,
+     "p999": 17.84,
+     "cpu": 99.3,
+     "peak": 50.9,
+     "errors": 0
+    },
+    "queries": {
+     "rps": 1498,
+     "spread": 9.1,
+     "p50": 41.41,
+     "p99": 75.42,
+     "p999": 96.62,
+     "cpu": 81.8,
+     "peak": 62.4,
+     "errors": 0
+    },
+    "items": {
+     "rps": 9888,
+     "spread": 8.1,
+     "p50": 6.04,
+     "p99": 15.16,
+     "p999": 28.87,
+     "cpu": 123.6,
+     "peak": 58.7,
+     "errors": 0
+    },
+    "compute": {
+     "rps": 1146,
+     "spread": 0.8,
+     "p50": 54.41,
+     "p99": 109.73,
+     "p999": 120.74,
+     "cpu": 193.5,
+     "peak": 54.5,
+     "errors": 0
+    }
+   },
+   "idle_mem": 30.8,
+   "peak_mem": 63.1,
+   "startup": 1.86
   }
  }
 }
@@ -757,14 +971,19 @@ footer { border-top: 1px solid var(--rule); padding-top: 18px; font-size: 0.84re
   // Data-driven summary text
   const ep = (s, e) => S[s].endpoints[e];
   const ratio = (a, b) => (a / b).toFixed(a / b >= 10 ? 0 : 1);
+  const kilo = v => `${fmt(v / 1000, 1)}K`;
   document.getElementById('f-axum').textContent =
-    `Highest throughput on five of six endpoints, ${ratio(ep('axum','compute').rps, ep('spring','compute').rps)}× Spring on CPU-bound work, and ${fmt(S.axum.idle_mem)} MiB of memory at idle. On /db it used only ${fmt(ep('axum','db').cpu)}% of its two CPUs, so Postgres was the limit.`;
+    `Highest throughput on plaintext, JSON and recursive fib (${ratio(ep('axum','compute').rps, ep('aspnet','compute').rps)}× the next stack, ASP.NET), the lowest p99 on /db at ${fmt(ep('axum','db').p99, 1)} ms, and ${fmt(S.axum.idle_mem)} MiB at idle.`;
+  document.getElementById('f-bun').textContent =
+    `${kilo(ep('bun','db').rps)} req/s on /db against Axum's ${kilo(ep('axum','db').rps)}, a tie with Axum on /items and with Fastify on /queries. On /db Axum used only ${fmt(ep('axum','db').cpu)}% of a possible 200% CPU: it waits on Postgres round trips, which Bun.sql pipelines. On fib, Bun manages ${fmt(ep('bun','compute').rps)} req/s, about a third of Axum.`;
   document.getElementById('f-fastify').textContent =
-    `${fmt(ep('fastify','db').rps / 1000, 1)}K req/s on /db against Axum's ${fmt(ep('axum','db').rps / 1000, 1)}K, and ${ratio(ep('fastify','queries').rps, ep('axum','queries').rps)}× Axum on /queries, because postgres.js pipelines queries over a small shared pool.`;
+    `${kilo(ep('fastify','db').rps)} req/s on /db and the top /queries result at ${fmt(ep('fastify','queries').rps)} req/s (${ratio(ep('fastify','queries').rps, ep('axum','queries').rps)}× Axum), also from pipelining over a small shared pool. CPU-bound work is its weak spot at ${fmt(ep('fastify','compute').rps)} req/s.`;
+  document.getElementById('f-goaspnet').textContent =
+    `Both serve about ${kilo((ep('go','db').rps + ep('aspnet','db').rps) / 2)} req/s on /db. ASP.NET is second on fib at ${fmt(ep('aspnet','compute').rps)} req/s, ahead of Spring; Go idles at ${fmt(S.go.idle_mem)} MiB, the smallest footprint here.`;
   document.getElementById('f-spring').textContent =
-    `Second on CPU-bound work at ${fmt(ep('spring','compute').rps)} req/s, but ${fmt(S.spring.idle_mem)} MiB at idle (${ratio(S.spring.idle_mem, S.axum.idle_mem)}× Axum) and ${fmt(S.spring.startup, 1)} s to start.`;
+    `${fmt(ep('spring','compute').rps)} req/s on fib, third behind ASP.NET, but ${fmt(S.spring.idle_mem)} MiB at idle (${ratio(S.spring.idle_mem, S.aspnet.idle_mem)}× ASP.NET, another managed runtime) and ${fmt(S.spring.startup, 1)} s to start.`;
   document.getElementById('f-fastapi').textContent =
-    `${ratio(ep('fastify','db').rps, ep('fastapi','db').rps)}× behind Fastify on /db and ${ratio(ep('axum','compute').rps, ep('fastapi','compute').rps)}× behind Axum on recursive fib, where p99 latency reached ${fmt(ep('fastapi','compute').p99 / 1000, 1)} s.`;
+    `${ratio(ep('bun','db').rps, ep('fastapi','db').rps)}× behind Bun on /db and ${ratio(ep('axum','compute').rps, ep('fastapi','compute').rps)}× behind Axum on recursive fib, where p99 latency reached ${fmt(ep('fastapi','compute').p99 / 1000, 1)} s.`;
 
   // Tooltip
   const tip = document.getElementById('tip');
@@ -922,3 +1141,5 @@ footer { border-top: 1px solid var(--rule); padding-top: 18px; font-size: 0.84re
   buildTable('latency-table', 'p99', v => Math.min(...v), fmtMs, false);
 })();
 </script>
+</body>
+</html>
