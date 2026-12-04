@@ -206,6 +206,7 @@ header { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); 
   flex-direction: column;
   gap: 6px;
 }
+.tip[hidden] { display: none; }
 .tip .t-head { display: flex; align-items: center; gap: 8px; color: var(--ink-2); font-size: 0.76rem; }
 .tip .t-head i { width: 14px; height: 3px; border-radius: 2px; display: inline-block; }
 .tip .t-val { font: 600 1.05rem/1.1 var(--f-display); }
@@ -1036,7 +1037,7 @@ footer { border-top: 1px solid var(--rule); padding-top: 18px; font-size: 0.84re
       bar._tip = { stack: s, title: route, value: `${label} ${unit}`, rows: tipRows ? tipRows(s.id) : [] };
       bar.addEventListener('pointermove', e => showTip(bar, e.clientX, e.clientY));
       bar.addEventListener('pointerleave', hideTip);
-      bar.addEventListener('focus', () => { const r = bar.getBoundingClientRect(); showTip(bar, r.right, r.top); });
+      bar.addEventListener('focus', () => { if (!bar.matches(':focus-visible')) return; const r = bar.getBoundingClientRect(); showTip(bar, r.right, r.top); });
       bar.addEventListener('blur', hideTip);
       plot.append(bar);
       row.append(plot);
